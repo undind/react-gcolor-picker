@@ -16,6 +16,7 @@ import { arraysEqual, shallowEqual } from '../helper';
 
 import { IPropsPanel, TCoords } from './types';
 import { RADIALS_POS } from '../constants';
+import { nextGradientMode } from './gradientMode';
 
 const GradientPanel: FC<IPropsPanel> = ({
   color,
@@ -37,40 +38,32 @@ const GradientPanel: FC<IPropsPanel> = ({
   const { stops, gradient, type, modifier } = color;
 
   const [radialsPosition, setRadialPosition] = useState(RADIALS_POS);
+  const [lastLinearAngle, setLastLinearAngle] = useState(
+    typeof modifier === 'number' ? modifier : 180
+  );
 
   const onClickMode = () => {
     setInit(false);
-    switch (type) {
-      case 'linear': {
-        const activePos = radialsPosition.find((item) => item.active);
-        setColor({
-          ...color,
-          modifier: activePos?.css || modifier,
-          gradient: `${getGradient(
-            'radial',
-            stops,
-            activePos?.css || modifier,
-            format,
-            showAlpha
-          )}`,
-          type: 'radial'
-        });
-        break;
-      }
-
-      case 'radial': {
-        setColor({
-          ...color,
-          gradient: `${getGradient('linear', stops, 180, format, showAlpha)}`,
-          type: 'linear'
-        });
-        break;
-      }
-
-      default: {
-        break;
-      }
-    }
+    const activePos = radialsPosition.find((item) => item.active);
+    const next = nextGradientMode(
+      type as 'linear' | 'radial',
+      modifier,
+      lastLinearAngle,
+      activePos?.css || 'circle at center'
+    );
+    setLastLinearAngle(next.lastLinearAngle);
+    setColor({
+      ...color,
+      modifier: next.modifier,
+      gradient: `${getGradient(
+        next.type,
+        stops,
+        next.modifier,
+        format,
+        showAlpha
+      )}`,
+      type: next.type
+    });
   };
 
   const setActiveRadialPosition = (e: MouseEvent) => {
@@ -229,6 +222,7 @@ const GradientPanel: FC<IPropsPanel> = ({
     const div = [1, 2, 4][Number(coords.shiftKey || coords.ctrlKey)];
     const newAngle = degrees - (degrees % (45 / div));
 
+    setLastLinearAngle(newAngle);
     setColor({
       ...color,
       gradient: `${getGradient(type, stops, newAngle, format, showAlpha)}`,
